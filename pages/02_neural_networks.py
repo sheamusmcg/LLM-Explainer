@@ -30,6 +30,12 @@ with st.expander("Show the mathematical notation"):
 
 st.header("2. Try the neuron")
 st.write("The controls begin with the guided experiment values. Every calculation below updates with the sliders.")
+st.info(
+    "**What could these input numbers represent?** In a tiny teaching example, inputs might measure "
+    "features such as the presence of positive wording, a negation, or emphatic punctuation. A weight "
+    "would show how strongly each feature changes the score. Real language models do not use a short "
+    "list of human-named features: they process learned vectors with hundreds of interacting values."
+)
 
 col1, col2, col3 = st.columns(3)
 with col1:
@@ -81,6 +87,11 @@ else:
         "Linear applies no gate, so the output equals the weighted sum—even when it is negative. "
         "Switch back to ReLU to see negative totals become zero."
     )
+
+st.caption(
+    "We use ReLU here because its zero gate makes activation easy to see. DistilGPT-2 uses a smoother "
+    "activation called GELU inside its feed-forward networks; you will explore it on the next page."
+)
 
 st.header("3. Connect neurons into layers")
 st.markdown(

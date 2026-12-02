@@ -10,8 +10,9 @@ def gelu(value):
 
 st.title("Activation Functions")
 st.write(
-    "A network needs more than repeated weighted sums. An activation bends or gates the result, "
-    "allowing layers together to represent patterns that a single straight-line calculation cannot."
+    "A neuron takes inputs, applies weights, adds a bias, and produces a number. If a network only "
+    "repeats those linear calculations, stacking more layers still reduces to one linear calculation. "
+    "That limits the patterns it can learn."
 )
 learning_intro(
     "Why nonlinear activations make multilayer networks useful.",
@@ -19,17 +20,37 @@ learning_intro(
     "ReLU has a hard zero gate, while GELU changes values smoothly. Softmax serves a different role.",
 )
 
-st.header("1. Try ReLU and GELU")
+st.header("1. Why activation functions matter")
+st.write(
+    "An **activation function** applies a nonlinear rule to a neuron's score. That nonlinear step lets "
+    "multiple layers represent more complicated relationships and is one of the key ingredients of deep learning."
+)
+st.markdown(
+    "**Inputs × weights + bias**  \n"
+    "Calculate a score  \n"
+    "↓  \n"
+    "**Activation function**  \n"
+    "Apply a nonlinear rule  \n"
+    "↓  \n"
+    "**Neuron output**  \n"
+    "Pass the result to the next layer"
+)
+st.info(
+    "This continues the previous lesson: the weighted sum is the score you calculated there, and "
+    "ReLU or GELU determines what value is passed forward."
+)
+
+st.header("2. Try ReLU and GELU")
 input_val = st.slider("Input value", -5.0, 5.0, -1.0, 0.1)
 relu_out = max(0.0, input_val)
 gelu_out = gelu(input_val)
 relu_col, gelu_col = st.columns(2)
 with relu_col:
-    st.subheader("ReLU")
+    st.subheader("ReLU · Rectified Linear Unit")
     st.metric("Output", f"{relu_out:.3f}")
     st.write("Negative values become zero; positive values pass through.")
 with gelu_col:
-    st.subheader("GELU")
+    st.subheader("GELU · Gaussian Error Linear Unit")
     st.metric("Output", f"{gelu_out:.3f}")
     st.write("Values pass through a smooth gate. GPT-2 uses GELU in its feed-forward networks.")
 st.info(
@@ -42,11 +63,19 @@ st.line_chart(
     x="Input", y=["ReLU", "GELU"], height=300,
 )
 
-st.header("2. Softmax has a different job")
+st.header("3. Softmax has a different job")
 st.write(
     "ReLU and GELU transform individual hidden values inside a network. **Softmax** takes a whole "
     "set of scores (logits) and converts them into non-negative probabilities that add to 100%."
 )
+st.table({
+    "Function": ["ReLU", "GELU", "Softmax"],
+    "Main role in this app": [
+        "Simple example of nonlinearity",
+        "Nonlinearity inside DistilGPT-2's feed-forward network",
+        "Convert next-token output scores into probabilities",
+    ],
+})
 cols = st.columns(3)
 labels = ["cat", "dog", "fish"]
 defaults = [3.2, 1.5, 0.8]
