@@ -81,8 +81,7 @@ def generate_step(text, tokenizer, model, temperature=1.0, top_k=50, top_p=0.9, 
 
     Returns dict with next_token, probability, alternatives, and the full text.
     """
-    inputs = tokenizer(text, return_tensors="pt",
-                       truncation=True, max_length=MAX_INPUT_TOKENS)
+    inputs = _recent_context_inputs(text, tokenizer)
 
     with torch.no_grad():
         outputs = model(**inputs, output_attentions=False)
@@ -128,6 +127,15 @@ def generate_step(text, tokenizer, model, temperature=1.0, top_k=50, top_p=0.9, 
         "distribution_label": distribution_label,
         "alternatives": alternatives,
         "full_text": text + next_token,
+    }
+
+
+def _recent_context_inputs(text, tokenizer):
+    """Tokenize generation context and retain its most recent tokens."""
+    inputs = tokenizer(text, return_tensors="pt", truncation=False)
+    return {
+        name: values[:, -MAX_INPUT_TOKENS:]
+        for name, values in inputs.items()
     }
 
 

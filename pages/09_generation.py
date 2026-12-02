@@ -71,7 +71,8 @@ if not valid_prompt:
 elif prompt_token_count > MAX_INPUT_TOKENS:
     st.warning(
         f"This prompt has {prompt_token_count} tokens. Each generation step uses at most "
-        f"{MAX_INPUT_TOKENS} tokens to stay within the app's memory limit."
+        f"{MAX_INPUT_TOKENS} tokens to stay within the app's memory limit. The most recent tokens "
+        "are retained so newly generated text remains in context."
     )
 
 st.header("2. Generate one step at a time")

@@ -1,6 +1,6 @@
 import streamlit as st
 
-from components.calculations import neuron_calculation
+from components.calculations import format_signed_sum, neuron_calculation
 from components.ui_helpers import key_takeaway, learning_intro, next_step_button
 
 
@@ -54,7 +54,7 @@ products, weighted_sum, output = neuron_calculation(inputs, weights, bias, activ
 st.subheader("Observe the calculation")
 for index, (x, w, product) in enumerate(zip(inputs, weights, products), start=1):
     st.write(f"{index}. `{x:.1f} × {w:.1f} = {product:.2f}`")
-st.write(f"4. Add bias: `{' + '.join(f'{value:.2f}' for value in products)} + {bias:.1f}`")
+st.write(f"4. Add bias: `{format_signed_sum(products, bias)}`")
 st.write(f"5. Weighted sum: **{weighted_sum:.2f}**")
 if activation == "ReLU":
     st.write(f"6. ReLU output: `max(0, {weighted_sum:.2f})` = **{output:.2f}**")
@@ -119,4 +119,9 @@ key_takeaway(
     "A neuron combines inputs with learned weights and a bias, then applies an activation. Training "
     "adjusts those parameters automatically; inference uses the learned values without changing them."
 )
-next_step_button("pages/03_activations.py", "Next: Activation Functions")
+st.page_link(
+    "pages/04_tokenization.py",
+    label="Next on Quick Tour: Tokenization",
+    icon=":material/fast_forward:",
+)
+next_step_button("pages/03_activations.py", "Continue full path: Activation Functions")
