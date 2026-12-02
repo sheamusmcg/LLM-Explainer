@@ -3,6 +3,18 @@
 import streamlit as st
 
 
+def learning_intro(learning, try_this, look_for):
+    """Render a compact, consistent orientation for each lesson."""
+    st.markdown(f"**What you are learning:** {learning}")
+    st.markdown(f"**Try this:** {try_this}")
+    st.markdown(f"**What to look for:** {look_for}")
+
+
+def key_takeaway(text):
+    """Render the lesson's main beginner-level conclusion."""
+    st.success(f"**Key takeaway:** {text}")
+
+
 def require_tokenized():
     """Show a warning and stop if text has not been tokenized."""
     from components.state_manager import is_text_tokenized

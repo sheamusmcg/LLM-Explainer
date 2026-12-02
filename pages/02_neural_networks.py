@@ -1,28 +1,35 @@
 import streamlit as st
-import numpy as np
-from components.ui_helpers import next_step_button
+
+from components.calculations import neuron_calculation
+from components.ui_helpers import key_takeaway, learning_intro, next_step_button
+
 
 st.title("Neural Network Foundations")
 st.write(
-    "Before we explore transformers, we need to understand the building block behind every LLM: "
-    "the **neural network**. A neural network is a function that learns to map inputs to outputs "
-    "by adjusting millions of numbers called **weights**."
+    "A neural network learns useful numerical calculations from examples. Start with one "
+    "small calculation—a neuron—then see how training connects many of them."
+)
+learning_intro(
+    "How inputs, weights, bias, and an activation produce one score.",
+    "Use the starting values, then change the bias to −1.0 and compare ReLU with Linear.",
+    "A weight can strengthen or oppose an input; ReLU turns negative totals into zero.",
 )
 
-# ── A Single Neuron ──────────────────────────────────────────────────────
-st.header("1. A Single Neuron")
-st.write(
-    "A neuron takes inputs, multiplies each by a weight, adds a bias, then applies an "
-    "activation function. Every neural network — from a simple classifier to a 70B LLM — "
-    "is this pattern repeated at scale."
+st.header("1. Understand a neuron before the formula")
+st.write("Think of a neuron as a small numerical scoring calculation:")
+st.markdown(
+    "- **Inputs** are the numbers the neuron receives. In a language model, they come from numerical token representations.\n"
+    "- **Weights** are learned numbers that control each input's contribution. A positive weight keeps the input's direction; a negative weight reverses it. The signs of both the input and weight matter.\n"
+    "- **Bias** is another learned number added to the score. It shifts when the neuron becomes active.\n"
+    "- **Activation** is a rule applied last. ReLU keeps positive totals and replaces negative totals with zero."
 )
 
-st.latex(r"\text{output} = f(x_1 w_1 + x_2 w_2 + x_3 w_3 + b)")
-st.caption("f = activation function, w = learned weights, b = learned bias")
+with st.expander("Show the mathematical notation"):
+    st.latex(r"\text{output} = f(x_1 w_1 + x_2 w_2 + x_3 w_3 + b)")
+    st.caption("x = input, w = weight, b = bias, and f = activation function")
 
-# ── Interactive neuron ───────────────────────────────────────────────────
-st.header("2. Try It: Single Neuron")
-st.write("Adjust the inputs, weights, and bias to see how a neuron computes its output.")
+st.header("2. Try the neuron")
+st.write("The controls begin with the guided experiment values. Every calculation below updates with the sliders.")
 
 col1, col2, col3 = st.columns(3)
 with col1:
@@ -36,99 +43,80 @@ with col2:
     w2 = st.slider("w₂", -2.0, 2.0, -0.5, 0.1)
     w3 = st.slider("w₃", -2.0, 2.0, 1.2, 0.1)
 with col3:
-    st.markdown("**Bias & Activation**")
+    st.markdown("**Bias and activation**")
     bias = st.slider("bias (b)", -2.0, 2.0, 0.1, 0.1)
-    activation = st.selectbox("Activation", ["ReLU", "None (Linear)"])
+    activation = st.selectbox("Activation", ["ReLU", "Linear"])
 
-# Compute
-weighted_sum = x1 * w1 + x2 * w2 + x3 * w3 + bias
+inputs = [x1, x2, x3]
+weights = [w1, w2, w3]
+products, weighted_sum, output = neuron_calculation(inputs, weights, bias, activation)
+
+st.subheader("Observe the calculation")
+for index, (x, w, product) in enumerate(zip(inputs, weights, products), start=1):
+    st.write(f"{index}. `{x:.1f} × {w:.1f} = {product:.2f}`")
+st.write(f"4. Add bias: `{' + '.join(f'{value:.2f}' for value in products)} + {bias:.1f}`")
+st.write(f"5. Weighted sum: **{weighted_sum:.2f}**")
 if activation == "ReLU":
-    output = max(0.0, weighted_sum)
+    st.write(f"6. ReLU output: `max(0, {weighted_sum:.2f})` = **{output:.2f}**")
 else:
-    output = weighted_sum
+    st.write(f"6. Linear output leaves the sum unchanged: **{output:.2f}**")
 
-st.markdown("---")
-col_sum, col_out = st.columns(2)
-with col_sum:
-    st.metric("Weighted Sum (before activation)", f"{weighted_sum:.3f}")
-with col_out:
-    st.metric("Neuron Output", f"{output:.3f}")
+sum_col, output_col = st.columns(2)
+sum_col.metric("Weighted sum", f"{weighted_sum:.2f}")
+output_col.metric("Neuron output", f"{output:.2f}")
 
-st.info(
-    f"**Calculation:** ({x1}×{w1}) + ({x2}×{w2}) + ({x3}×{w3}) + {bias} = {weighted_sum:.3f}"
-    + (f" → ReLU → {output:.3f}" if activation == "ReLU" else "")
-)
+st.subheader("What happened and why?")
+if activation == "ReLU" and weighted_sum < 0:
+    st.info(
+        "The inputs, weights, and bias produced a negative weighted sum. ReLU is a gate: "
+        "it outputs zero for any negative value. Switch to **Linear** to reveal the negative sum."
+    )
+elif activation == "ReLU":
+    st.info(
+        "The weighted sum is positive, so ReLU lets it pass through unchanged. Now set the bias "
+        "to **−1.0**: with the starting inputs and weights, the sum becomes −0.81 and ReLU outputs 0."
+    )
+else:
+    st.info(
+        "Linear applies no gate, so the output equals the weighted sum—even when it is negative. "
+        "Switch back to ReLU to see negative totals become zero."
+    )
 
-# ── Layers ───────────────────────────────────────────────────────────────
-st.header("3. Stacking Neurons into Layers")
-st.write(
-    "A single neuron isn't very powerful. But stack many neurons into layers, and "
-    "connect layers together, and the network can learn complex patterns."
-)
-
+st.header("3. Connect neurons into layers")
 st.markdown(
-    "- **Input Layer** — Raw data: tokens, pixel values, numbers. No computation, just receives.\n"
-    "- **Hidden Layers** — Where learning happens. Each layer finds increasingly abstract patterns.\n"
-    "- **Output Layer** — Final prediction: next token probabilities, class labels, etc."
+    "**Input representations** → **Hidden layers** → **Output predictions**\n\n"
+    "- Input representations are numbers describing the data, such as token and position embeddings.\n"
+    "- Hidden layers transform those numbers into increasingly context-sensitive representations.\n"
+    "- Output calculations turn the final representation into scores for possible predictions."
+)
+st.caption(
+    "This is a foundation, not a complete transformer diagram. Transformers also use attention, "
+    "normalization, residual connections, and feed-forward networks."
 )
 
-st.info(
-    "**Key idea:** DistilGPT-2 (the model in this app) has ~82 million weights. "
-    "Training adjusts every one of them to make better predictions."
+st.header("4. Explain how training works")
+st.markdown(
+    "1. **Forward pass** — use the current parameters to produce a prediction.\n"
+    "2. **Loss** — measure how far that prediction is from the training target.\n"
+    "3. **Backpropagation** — calculate gradients showing how each parameter affected the loss.\n"
+    "4. **Weight update** — an optimizer adjusts parameters by a small amount."
+)
+st.warning(
+    "The sliders in this demonstration are manual controls for learning. During real training, an "
+    "optimizer automatically updates millions or billions of parameters. During **inference**, as in "
+    "the later pages, the trained parameters stay fixed while the model makes predictions."
 )
 
-# ── How Training Works ───────────────────────────────────────────────────
-st.header("4. How a Network Learns")
-st.write("Training repeats three steps millions of times:")
-
-col1, col2, col3 = st.columns(3)
-with col1:
-    st.markdown("### Loss")
+with st.expander("Advanced: loss, gradients, and learning rate"):
     st.write(
-        "Measures how wrong the model is. For LLMs: **cross-entropy loss** — "
-        "how surprised was the model by the correct next token?"
-    )
-with col2:
-    st.markdown("### Gradient")
-    st.write(
-        "The direction and amount to nudge each weight to reduce loss. "
-        "Computed via **backpropagation** — the chain rule applied backward."
-    )
-with col3:
-    st.markdown("### Update")
-    st.write(
-        "Move every weight a small step in the direction that reduces loss. "
-        "The **learning rate** controls step size."
+        "Language models commonly use cross-entropy loss for next-token prediction. A gradient "
+        "measures how a small parameter change would affect that loss, and the learning rate controls "
+        "the update size. Useful loss values depend on the task, data, vocabulary, and evaluation setup; "
+        "there is no universal target value."
     )
 
-st.write(
-    "One training step: forward pass → compute loss → backprop → update weights. "
-    "Repeat ~millions of times. That's it — that's all training is."
+key_takeaway(
+    "A neuron combines inputs with learned weights and a bias, then applies an activation. Training "
+    "adjusts those parameters automatically; inference uses the learned values without changing them."
 )
-
-# ── Learn More ───────────────────────────────────────────────────────────
-st.header("5. Learn More")
-
-with st.expander("What is a loss function?"):
-    st.markdown(
-        "A **loss function** measures the gap between the model's prediction and the correct answer.\n\n"
-        "For language models, the standard loss is **cross-entropy**: it measures how surprised the "
-        "model was by the actual next token. A loss of 0.0 means perfect prediction. Training typically "
-        "starts around 4-5 and aims to get below 1.0.\n\n"
-        "The entire goal of training is to minimize this number."
-    )
-
-with st.expander("What is gradient descent?"):
-    st.markdown(
-        "**Gradient descent** is the algorithm that adjusts weights to reduce loss.\n\n"
-        "1. Run the input through the model (forward pass)\n"
-        "2. Measure the loss\n"
-        "3. Calculate the gradient — how much each weight contributed to the error\n"
-        "4. Nudge each weight slightly in the direction that reduces loss\n"
-        "5. Repeat\n\n"
-        "The **learning rate** controls the step size. Too large = unstable training. "
-        "Too small = painfully slow."
-    )
-
-# ── Navigation ───────────────────────────────────────────────────────────
 next_step_button("pages/03_activations.py", "Next: Activation Functions")

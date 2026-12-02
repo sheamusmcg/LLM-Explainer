@@ -12,11 +12,18 @@ def tokenize(text, tokenizer):
 
     Truncates to MAX_INPUT_TOKENS to stay within memory limits.
     """
+    full_token_ids = tokenizer(text, return_offsets_mapping=False,
+                               truncation=False)["input_ids"]
     encoded = tokenizer(text, return_offsets_mapping=False,
                         truncation=True, max_length=MAX_INPUT_TOKENS)
     token_ids = encoded["input_ids"]
     tokens = [tokenizer.decode([tid]) for tid in token_ids]
-    return {"tokens": tokens, "token_ids": token_ids}
+    return {
+        "tokens": tokens,
+        "token_ids": token_ids,
+        "original_token_count": len(full_token_ids),
+        "truncated": len(full_token_ids) > MAX_INPUT_TOKENS,
+    }
 
 
 def run_inference(text, tokenizer, model):
@@ -85,32 +92,40 @@ def generate_step(text, tokenizer, model, temperature=1.0, top_k=50, top_p=0.9, 
     # Apply temperature
     scaled_logits = logits / max(temperature, 1e-8)
 
-    # Apply sampling strategy
+    # Apply sampling strategy. sampling_probs is the distribution actually sampled.
     if strategy == "Greedy":
-        probs = torch.softmax(scaled_logits, dim=-1)
-        next_token_id = torch.argmax(probs).item()
+        sampling_probs = torch.softmax(scaled_logits, dim=-1)
+        next_token_id = torch.argmax(logits).item()
+        distribution_label = "temperature-scaled model distribution (greedy selects its argmax)"
     elif strategy == "Top-K":
-        probs = _top_k_sampling(scaled_logits, top_k)
-        next_token_id = torch.multinomial(probs, 1).item()
+        sampling_probs = _top_k_sampling(scaled_logits, top_k)
+        next_token_id = torch.multinomial(sampling_probs, 1).item()
+        distribution_label = f"filtered Top-K sampling distribution (K={top_k})"
     else:  # Top-P
-        probs = _top_p_sampling(scaled_logits, top_p)
-        next_token_id = torch.multinomial(probs, 1).item()
+        sampling_probs = _top_p_sampling(scaled_logits, top_p)
+        next_token_id = torch.multinomial(sampling_probs, 1).item()
+        distribution_label = f"filtered Top-P sampling distribution (P={top_p:.2f})"
 
-    probs_np = torch.softmax(scaled_logits, dim=-1).numpy()
+    model_probs_np = torch.softmax(scaled_logits, dim=-1).numpy()
+    sampling_probs_np = sampling_probs.numpy()
     next_token = tokenizer.decode([next_token_id])
-    probability = float(probs_np[next_token_id])
+    probability = float(sampling_probs_np[next_token_id])
+    model_probability = float(model_probs_np[next_token_id])
 
-    # Top alternatives
-    top_indices = np.argsort(probs_np)[::-1][:10]
+    # Alternatives reflect the distribution used to select the next token.
+    top_indices = np.argsort(sampling_probs_np)[::-1][:10]
     alternatives = [
-        {"token": tokenizer.decode([int(idx)]), "probability": float(probs_np[idx])}
+        {"token": tokenizer.decode([int(idx)]), "probability": float(sampling_probs_np[idx])}
         for idx in top_indices
+        if sampling_probs_np[idx] > 0
     ]
 
     return {
         "next_token": next_token,
         "next_token_id": next_token_id,
         "probability": probability,
+        "model_probability": model_probability,
+        "distribution_label": distribution_label,
         "alternatives": alternatives,
         "full_text": text + next_token,
     }
