@@ -1,15 +1,21 @@
 import streamlit as st
 from components.model_utils import load_tokenizer, load_model
-from components.inference import tokenize, run_inference
+from components.inference import MAX_INPUT_TOKENS, tokenize, run_inference
 from components.state_manager import clear_downstream
 from components.html_component import render_component
-from components.ui_helpers import next_step_button
+from components.ui_helpers import key_takeaway, learning_intro, next_step_button
 from components import explanations, tooltips
 
 st.title("Tokenization")
 st.write(
-    "Before a language model can process text, it must break it into small pieces called **tokens**. "
-    "Type some text below and see how GPT-2's tokenizer splits it up."
+    "Models work with numbered entries in a fixed vocabulary, not words directly. A tokenizer "
+    "splits text into reusable pieces so common words can stay whole while uncommon words can be "
+    "represented as several subword tokens."
+)
+learning_intro(
+    "Why models use tokens and how one word can become several pieces.",
+    "Choose **Subword splitting**, then try an unusual or technical word of your own.",
+    "Spaces and word boundaries can be part of tokens, and token count is not the same as word count.",
 )
 
 # ── Load model and tokenizer ──────────────────────────────────────────────
@@ -33,14 +39,14 @@ example = st.selectbox(
     help=tooltips.TOKENIZATION["example_sentences"],
 )
 
-if example != "Custom text":
-    default_text = EXAMPLES[example]
-else:
-    default_text = st.session_state.get("input_text", "The quick brown fox jumps")
+if example != st.session_state.get("tokenization_selected_example"):
+    if example != "Custom text":
+        st.session_state["tokenization_text"] = EXAMPLES[example]
+    st.session_state["tokenization_selected_example"] = example
 
 text = st.text_area(
     "Input text",
-    value=default_text,
+    key="tokenization_text",
     height=100,
     help=tooltips.TOKENIZATION["input_text"],
 )
@@ -58,6 +64,14 @@ if text != st.session_state.get("input_text"):
 result = tokenize(text, tokenizer)
 st.session_state["tokens"] = result["tokens"]
 st.session_state["token_ids"] = result["token_ids"]
+
+if result["truncated"]:
+    st.warning(
+        f"Your text produced {result['original_token_count']} tokens. To protect memory, this app "
+        f"uses only the first {MAX_INPUT_TOKENS}; the visualization and downstream pages show that truncated input."
+    )
+else:
+    st.metric("Token count", len(result["token_ids"]))
 
 # ── Visualization ──────────────────────────────────────────────────────────
 st.header("2. Token Visualization")
@@ -88,6 +102,11 @@ with st.expander("How does Byte-Pair Encoding work?"):
 
 with st.expander("Why not just use whole words?"):
     st.markdown(explanations.WHY_SUBWORDS)
+
+key_takeaway(
+    "Tokenization maps text to a bounded vocabulary of IDs. A word may be one token or several, "
+    "and this app uses at most 128 tokens for each model run."
+)
 
 # ── Navigation ─────────────────────────────────────────────────────────────
 next_step_button("pages/05_embeddings.py", "Next: Embeddings & Position")
