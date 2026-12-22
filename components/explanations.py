@@ -32,8 +32,9 @@ are split into recognizable pieces.
 WHAT_IS_ATTENTION = """
 ### How Does Attention Work?
 
-Self-attention answers the question: "For each token, which other tokens should I pay
-attention to?"
+Self-attention answers the question: "For each token position, which allowed positions
+should contribute information?" In DistilGPT-2, a causal mask allows the current and
+earlier positions but blocks future positions.
 
 For every token, the model computes three vectors:
 - **Query (Q)**: "What am I looking for?"
@@ -49,7 +50,7 @@ of the Value vectors.
 
 **Attention(Q, K, V) = softmax(QK^T / √d_k) · V**
 
-- **QK^T**: Dot product of each Query with every Key — produces a matrix of relevance scores
+- **QK^T**: Dot product of each Query with the allowed Keys — produces relevance scores
 - **√d_k**: Divide by the square root of the key dimension to prevent scores from growing too large
 - **softmax**: Normalize scores to sum to 1 (turns scores into attention weights)
 - **· V**: Use those weights to create a weighted combination of Value vectors
@@ -130,7 +131,8 @@ Before applying softmax, each logit is divided by the temperature value:
 - **Temperature > 1.0** (e.g., 2.0): Divides by a large number, flattening the
   differences. All tokens become more equally likely. Output is more random/creative.
 
-At temperature 0 (the limit), the model always picks the highest-probability token (greedy).
+As temperature approaches 0, probability concentrates on the highest-logit token. Greedy
+decoding directly selects that token; changing a positive temperature does not change its argmax.
 """
 
 AUTOREGRESSIVE_GENERATION = """
@@ -154,7 +156,8 @@ SAMPLING_STRATEGIES = """
 
 These three parameters control how the next token is selected:
 
-**Greedy** (Temperature=0): Always pick the most likely token. Deterministic but repetitive.
+**Greedy**: Select the highest-logit token. It is deterministic for a fixed model and prompt;
+positive temperature scaling does not change which logit is largest.
 
 **Top-K**: Only consider the K most likely tokens, ignore everything else. Set K=1 for
 greedy, K=50 for moderate variety.
@@ -163,6 +166,6 @@ greedy, K=50 for moderate variety.
 probability exceeds P. At P=0.9, you keep tokens until their probabilities sum to 90%.
 This adapts automatically — when the model is confident, fewer tokens are kept.
 
-These can be combined. In practice, Top-P with a moderate temperature (0.7-0.9) tends
-to produce the most natural-sounding text.
+Temperature can be combined with Top-K or Top-P. The most useful settings depend on the
+model and task, so compare outputs rather than treating one range as universally best.
 """

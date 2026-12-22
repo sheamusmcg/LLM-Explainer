@@ -3,13 +3,18 @@ import numpy as np
 import torch
 from components.model_utils import load_tokenizer, load_model
 from components.state_manager import is_inference_done
-from components.ui_helpers import require_inference, next_step_button
+from components.ui_helpers import key_takeaway, learning_intro, require_inference, next_step_button
 
 st.title("Embeddings & Positional Encoding")
 st.write(
     "After tokenization, each token is converted into a **vector of numbers** called an embedding. "
     "The model also adds **positional information** so it knows the order of the tokens. "
     "Without position encoding, \"the dog bit the man\" and \"the man bit the dog\" would look identical."
+)
+learning_intro(
+    "How token IDs and positions become numerical representations.",
+    "Select two tokens and compare their learned token vectors with cosine similarity.",
+    "Token identity and token position contribute separate vectors that are added together.",
 )
 
 require_inference()
@@ -59,7 +64,7 @@ for i, val in enumerate(embed_vals[10:20]):
 
 st.caption(
     f"Full vector has 768 dimensions. These numbers are learned during training — "
-    f"similar tokens end up with similar embedding vectors."
+    f"their relationships reflect patterns learned for this model's next-token task."
 )
 
 # ── Positional Encoding ──────────────────────────────────────────────────
@@ -133,6 +138,12 @@ if len(tokens) >= 2:
 else:
     st.info("Enter at least two tokens on the Tokenization page to compare embeddings.")
 
+st.info(
+    "**Why it matters:** these are DistilGPT-2's internal input token embeddings. The single-vector "
+    "embeddings often used to retrieve documents in RAG systems are usually produced by a separate "
+    "embedding model and are not interchangeable with these vectors."
+)
+
 # ── Learn More ───────────────────────────────────────────────────────────
 st.header("5. Learn More")
 
@@ -153,6 +164,11 @@ with st.expander("Learned vs. sinusoidal position embeddings"):
         "Embedding), which rotates the Q and K vectors based on position.\n\n"
         "All approaches solve the same problem: giving attention a sense of token order."
     )
+
+key_takeaway(
+    "An embedding is a learned numerical representation, not a definition. DistilGPT-2 adds a "
+    "learned position vector so the same token can be processed differently in different positions."
+)
 
 # ── Navigation ───────────────────────────────────────────────────────────
 next_step_button("pages/06_attention.py", "Next: Attention")

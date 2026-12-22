@@ -6,6 +6,8 @@ def init_state():
     defaults = {
         # Text input
         "input_text": "The quick brown fox jumps",
+        "tokenization_text": "The quick brown fox jumps",
+        "tokenization_selected_example": "Custom text",
         # Tokenization
         "tokens": None,
         "token_ids": None,
@@ -19,6 +21,7 @@ def init_state():
         # Generation
         "generation_history": [],
         "generated_text": "",
+        "generation_signature": None,
         "generation_params": {
             "temperature": 1.0,
             "top_k": 50,
@@ -51,14 +54,35 @@ def clear_downstream(from_stage: str):
             "inference_cache_key", "attention_weights", "hidden_states",
             "logits", "probabilities", "top_tokens",
             "generation_history", "generated_text",
+            "generation_signature",
         ],
         "inference": [
             "logits", "probabilities", "top_tokens",
             "generation_history", "generated_text",
+            "generation_signature",
         ],
-        "generation": ["generation_history", "generated_text"],
+        "generation": ["generation_history", "generated_text", "generation_signature"],
     }
     keys_to_clear = stages.get(from_stage, [])
-    defaults = {"generation_history": []}
+    defaults = {"generation_history": [], "generated_text": ""}
     for key in keys_to_clear:
         st.session_state[key] = defaults.get(key, None)
+
+
+def generation_signature(prompt, strategy, temperature, top_k, top_p, max_tokens):
+    """Return a stable identity for settings that affect generated tokens."""
+    return (prompt, strategy, float(temperature), int(top_k), float(top_p), int(max_tokens))
+
+
+def sync_generation_state(signature):
+    """Reset stale output when the prompt or sampling settings change.
+
+    Returns True when existing output was cleared.
+    """
+    previous = st.session_state.get("generation_signature")
+    had_output = bool(st.session_state.get("generation_history"))
+    changed = previous is not None and previous != signature
+    if changed:
+        clear_downstream("generation")
+    st.session_state["generation_signature"] = signature
+    return changed and had_output

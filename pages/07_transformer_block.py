@@ -1,13 +1,18 @@
 import streamlit as st
 import numpy as np
 from components.state_manager import is_inference_done
-from components.ui_helpers import require_inference, next_step_button
+from components.ui_helpers import key_takeaway, learning_intro, require_inference, next_step_button
 
 st.title("The Transformer Block")
 st.write(
     "Now you've seen the individual pieces — embeddings, attention, activation functions. "
-    "This page shows how they fit together into the **transformer block**: the repeating unit "
-    "that makes up every LLM."
+    "This page shows how they fit together into the **transformer block** used repeatedly in "
+    "this GPT-style language model."
+)
+learning_intro(
+    "How attention, feed-forward networks, residual paths, and normalization form one block.",
+    "Choose a token and compare how its vector changes across DistilGPT-2's six blocks.",
+    "Each block refines a representation; magnitude and cosine similarity describe change, not meaning by themselves.",
 )
 
 require_inference()
@@ -19,49 +24,46 @@ num_layers = len(attention_weights)
 
 # ── Architecture Diagram ─────────────────────────────────────────────────
 st.header("1. The Block")
-st.write("Each transformer block repeats the same four steps:")
+st.write("A DistilGPT-2 block combines these operations:")
 
 col1, col2, col3, col4 = st.columns(4)
 with col1:
     st.markdown("### Attend")
-    st.write("Multi-head self-attention gathers context from all tokens.")
+    st.write("Causal multi-head self-attention gathers information from allowed earlier context.")
 with col2:
-    st.markdown("### Add & Norm")
-    st.write("Residual connection (skip) + layer normalization to stabilize training.")
+    st.markdown("### Normalize")
+    st.write("GPT-2 normalizes before each attention or feed-forward sub-layer.")
 with col3:
     st.markdown("### Feed-Forward")
     st.write("Two linear layers with GELU. Expands to 4× model dimension, then back. Most parameters live here.")
 with col4:
-    st.markdown("### Add & Norm")
-    st.write("Another residual connection + normalization. Output goes to the next layer.")
+    st.markdown("### Add")
+    st.write("Each sub-layer's result is added back through a residual path.")
 
 st.info(
-    "DistilGPT-2 stacks **6 of these blocks**. GPT-3 uses 96. Llama 3 8B uses 32. "
-    "Same block, different depth — that's the only architectural difference."
+    "DistilGPT-2 stacks **6 blocks**. Other transformer families can change normalization placement, "
+    "activation, position method, attention variants, feed-forward design, depth, width, and more."
 )
 
 # ── Residual Connections ─────────────────────────────────────────────────
 st.header("2. Why Residual Connections Matter")
 st.write(
     "Each sub-layer's output is **added** to its input: `output = input + F(input)`. "
-    "This skip connection lets gradients flow directly backward during training, "
-    "preventing the vanishing gradient problem that killed deep RNNs."
+    "This skip path helps information and gradients move through many layers during training."
 )
 
-st.latex(r"\text{output} = \text{LayerNorm}(x + \text{Attention}(x))")
-st.latex(r"\text{output} = \text{LayerNorm}(x + \text{FFN}(x))")
+st.latex(r"x' = x + \text{Attention}(\text{LayerNorm}(x))")
+st.latex(r"\text{output} = x' + \text{FFN}(\text{LayerNorm}(x'))")
+st.caption("This pre-normalization order matches GPT-2/DistilGPT-2; other transformer architectures may differ.")
 
-st.write(
-    "Without residual connections, stacking more than ~10 layers causes gradients to shrink "
-    "to near-zero. With them, you can stack 96+ layers and still train effectively."
-)
+st.write("Residual paths help information and gradients travel through deep stacks, making optimization easier.")
 
 # ── Layer-by-Layer Exploration ───────────────────────────────────────────
 st.header("3. Watch Representations Evolve")
 st.write(
     "As a token passes through each layer, its hidden state is refined. "
-    "Early layers capture syntax and local patterns. Later layers capture semantics "
-    "and longer-range relationships."
+    "Research often finds different kinds of information across depth, but these charts only measure "
+    "the selected vector's size and direction—not a direct semantic interpretation."
 )
 
 # Show how the hidden state magnitude changes across layers
@@ -88,8 +90,8 @@ st.bar_chart(
     height=300,
 )
 st.caption(
-    "The magnitude of the hidden state typically grows through the layers as the model "
-    "builds a richer representation. The residual connections contribute to this growth."
+    "Magnitude is vector length. A change shows that the representation changed; a larger value does "
+    "not automatically mean a richer or better representation."
 )
 
 # ── Cosine similarity across layers ──────────────────────────────────────
@@ -114,8 +116,8 @@ st.bar_chart(
     height=300,
 )
 st.caption(
-    "If a transition has low cosine similarity, that layer significantly altered "
-    "the token's representation — it learned something new about the token's context."
+    "Lower similarity means a larger directional change at that transition. The chart alone cannot "
+    "tell us what information caused the change."
 )
 
 # ── Feed-Forward Network ─────────────────────────────────────────────────
@@ -149,7 +151,7 @@ steps = [
     ("Text", "\"The quick brown fox\""),
     ("Tokenize", "Split into subword tokens"),
     ("Embed + Position", "Each token → 768-dim vector with position info"),
-    ("× 6 Transformer Blocks", "Attention → Add & Norm → FFN → Add & Norm"),
+    ("× 6 Transformer Blocks", "Pre-norm attention + residual → pre-norm FFN + residual"),
     ("Final Hidden State", "Rich contextual representation of each token"),
     ("Linear + Softmax", "Project to vocabulary → probability over ~50K tokens"),
     ("Next Token", "Sample from the distribution → append → repeat"),
@@ -161,8 +163,8 @@ for i, (step, desc) in enumerate(steps):
     st.markdown(f"**{step}** — {desc}")
 
 st.info(
-    "This is the complete architecture of GPT-2, Claude, Llama, and every other decoder-only LLM. "
-    "The only differences between models are the number of layers, heads, and embedding dimensions."
+    "This is the high-level path for DistilGPT-2. Other decoder-only language models share the "
+    "next-token objective but can differ substantially in their block and attention designs."
 )
 
 # ── Learn More ───────────────────────────────────────────────────────────
@@ -170,9 +172,9 @@ st.header("7. Learn More")
 
 with st.expander("What is Layer Normalization?"):
     st.markdown(
-        "**Layer normalization** normalizes each token's representation to have mean=0 and std=1. "
-        "This prevents activations from growing too large or too small as they pass through many layers.\n\n"
-        "Without it, training deep networks becomes unstable — gradients either explode or vanish."
+        "**Layer normalization** standardizes values across a token's hidden dimensions, then applies "
+        "learned scale and shift parameters. It helps stabilize optimization. GPT-2 uses layer "
+        "normalization before attention and before the feed-forward network, plus a final layer norm."
     )
 
 with st.expander("Encoder vs. Decoder — what's the difference?"):
@@ -180,9 +182,9 @@ with st.expander("Encoder vs. Decoder — what's the difference?"):
         "The original 2017 Transformer had both an **encoder** (bidirectional — each token sees all others) "
         "and a **decoder** (causal — each token only sees previous tokens).\n\n"
         "- **Encoder-only** (BERT): Good for understanding tasks — classification, embeddings, search.\n"
-        "- **Decoder-only** (GPT-2, Claude, Llama): Good for generation — each token predicts the next.\n"
+        "- **Decoder-only** (GPT-2 and many chat-model foundations): Common for generation.\n"
         "- **Encoder-decoder** (T5, BART): Good for translation and summarization.\n\n"
-        "Every LLM you use for chat is decoder-only. That's what DistilGPT-2 is."
+        "DistilGPT-2 is decoder-only and uses causal attention."
     )
 
 with st.expander("What are scaling laws?"):
@@ -201,6 +203,11 @@ with st.expander("What are scaling laws?"):
         "- Fine-tuning a small model on high-quality domain data can outperform a much larger base model\n"
         "- Every increase in model size increases inference cost — capability and cost are always in tension"
     )
+
+key_takeaway(
+    "A DistilGPT-2 block uses pre-normalized causal attention and a feed-forward network, with a "
+    "residual addition around each. Transformer families can make different architectural choices."
+)
 
 # ── Navigation ───────────────────────────────────────────────────────────
 next_step_button("pages/08_output.py", "Next: Output & Probabilities")

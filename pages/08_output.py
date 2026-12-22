@@ -1,7 +1,7 @@
 import streamlit as st
 import numpy as np
 from components.state_manager import is_inference_done
-from components.ui_helpers import require_inference, next_step_button
+from components.ui_helpers import key_takeaway, learning_intro, require_inference, next_step_button
 from components.html_component import render_component
 from components.inference import apply_temperature
 from components.model_utils import load_tokenizer
@@ -9,9 +9,13 @@ from components import explanations, tooltips
 
 st.title("Output & Probabilities")
 st.write(
-    "After processing the input through all transformer layers, the model produces a "
-    "**probability distribution** over its entire vocabulary (~50,000 tokens). The token "
-    "with the highest probability is the model's best guess for the next word."
+    "The model ends with one raw score, or **logit**, for every vocabulary token. Softmax turns "
+    "those scores into probabilities for the next **token** (which may be only part of a word)."
+)
+learning_intro(
+    "How logits become probabilities and how temperature reshapes them.",
+    "Compare temperature 0.3 with 2.0 for the same input.",
+    "The highest-scoring token stays the same, while probability mass becomes sharper or flatter.",
 )
 
 require_inference()
@@ -62,7 +66,7 @@ render_component("output_viz", {
 
 # ── Temperature comparison ─────────────────────────────────────────────────
 st.header("3. Temperature Effect")
-st.write("See how different temperatures change the probability distribution:")
+st.write("Low temperature makes the distribution more concentrated; high temperature spreads probability more widely:")
 
 temps = [0.3, 1.0, 2.0]
 cols = st.columns(len(temps))
@@ -77,6 +81,11 @@ for col, t in zip(cols, temps):
             bar_len = int(prob * 40)
             st.text(f"{'█' * bar_len} {tok!r} {prob*100:.1f}%")
 
+st.warning(
+    "Temperature changes how confidently or diversely tokens can be selected. It does **not** verify "
+    "facts, and a lower temperature does not guarantee a correct answer."
+)
+
 # ── Learn More ─────────────────────────────────────────────────────────────
 st.header("4. Learn More")
 
@@ -88,6 +97,11 @@ with st.expander("What does Softmax do?"):
 
 with st.expander("How does Temperature work?"):
     st.markdown(explanations.WHAT_IS_TEMPERATURE)
+
+key_takeaway(
+    "Logits are raw next-token scores; softmax turns them into probabilities. Temperature reshapes "
+    "that distribution, but it does not make the model more knowledgeable or factual."
+)
 
 # ── Navigation ─────────────────────────────────────────────────────────────
 next_step_button("pages/09_generation.py", "Next: Text Generation")

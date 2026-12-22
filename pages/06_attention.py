@@ -1,15 +1,20 @@
 import streamlit as st
 import numpy as np
 from components.state_manager import is_inference_done
-from components.ui_helpers import require_inference, next_step_button
+from components.ui_helpers import key_takeaway, learning_intro, require_inference, next_step_button
 from components.html_component import render_component
 from components import explanations, tooltips
 
 st.title("Attention")
 st.write(
-    "**Self-attention** is the core mechanism of transformers. It lets each token look at "
-    "every other token and decide which ones are relevant. Below you can explore the attention "
-    "patterns learned by DistilGPT-2."
+    "**Self-attention** lets a token use information from relevant positions in its context. "
+    "DistilGPT-2 uses causal attention: a position can attend to itself and earlier positions, "
+    "but not to future tokens."
+)
+learning_intro(
+    "How attention moves contextual information between token positions.",
+    "Compare Layer 0 with the final layer, then compare two individual heads.",
+    "Different heads and layers distribute attention differently; future positions are masked.",
 )
 
 # ── The Problem Attention Solves ──────────────────────────────────────────
@@ -23,26 +28,26 @@ col1, col2, col3 = st.columns(3)
 with col1:
     st.markdown("**Sequential**")
     st.write(
-        "Each token depends on the previous one. A 512-token sequence requires 512 sequential steps. "
-        "GPUs are built for parallelism — RNNs couldn't use it."
+        "Each recurrent step depends on the previous step, which limits parallel processing across "
+        "positions during training."
     )
 with col2:
     st.markdown("**Vanishing Gradients**")
     st.write(
-        "Gradient signal degrades over long sequences. By token 100, the network has essentially "
-        "\"forgotten\" token 1. Long-range dependencies couldn't be learned."
+        "Basic RNNs can have difficulty carrying gradient and information across long sequences. "
+        "Gated variants help, but long-range learning can still be challenging."
     )
 with col3:
     st.markdown("**Bottleneck**")
     st.write(
-        "All context must compress into one fixed-size vector. A 10,000-word document had to fit "
-        "the same bottle as a 10-word sentence. Information was lost."
+        "In a basic encoder-decoder RNN, one fixed-size state can become an information bottleneck. "
+        "Attention gives the decoder direct access to position-specific representations."
     )
 
 st.success(
-    "**The attention insight:** Instead of compressing context into one vector, let every token "
-    "look at every other token directly. This is parallelizable, has no bottleneck, and no "
-    "vanishing gradient across positions."
+    "**The attention insight:** each position can build a new representation by mixing information "
+    "from allowed context positions. In GPT-style causal attention, 'allowed' means the current "
+    "position and positions to its left."
 )
 
 require_inference()
@@ -122,6 +127,10 @@ st.info(
     "- Increase the threshold slider to see only the strongest attention connections.\n"
     "- Notice how tokens often attend to themselves and to the first token."
 )
+st.warning(
+    "An attention map shows one set of information-flow weights inside the model. It does not, by "
+    "itself, reveal the model's complete reasoning or explain why a particular output was produced."
+)
 
 # ── Learn More ─────────────────────────────────────────────────────────────
 st.header("4. Learn More")
@@ -134,6 +143,11 @@ with st.expander("What are Q, K, V?"):
 
 with st.expander("Why multiple heads?"):
     st.markdown(explanations.MULTIPLE_HEADS)
+
+key_takeaway(
+    "Causal self-attention lets each token representation combine information from itself and earlier "
+    "tokens. Heads and layers can show different patterns, but attention alone is not a full explanation."
+)
 
 # ── Navigation ─────────────────────────────────────────────────────────────
 next_step_button("pages/07_transformer_block.py", "Next: The Transformer Block")
